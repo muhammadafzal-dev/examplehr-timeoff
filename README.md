@@ -28,6 +28,20 @@ the top nav switches the active persona.
 | `yarn storybook` | Storybook on http://localhost:6006 |
 | `yarn build-storybook` | Static Storybook build for Chromatic / Vercel |
 
+## Demo controls
+
+The yellow strip above every page (`DebugPanel`) lets you exercise the chaos modes
+without leaving the app:
+
+- **Trigger anniversary bonus** — applies +3 days to the first balance row, then
+  invalidates the query so the UI reconciles. Watch the card flip to "Refreshing
+  from HCM…" then update the day count.
+- **Chaos preset: off / slow / flaky / lying** — resets the store and reapplies
+  a behaviour profile (`latencyMs` / `silentFailureRate` / `silentlyWrongRate`).
+
+An auto-timer also fires a random anniversary bonus every 90 s (configurable via
+`HCM_ANNIVERSARY_INTERVAL_MS`, disable with `HCM_ANNIVERSARY_ENABLED=false`).
+
 ## Mock HCM
 
 Implemented as Next.js route handlers under `src/app/api/v1/hcm/*`. The store
@@ -94,5 +108,6 @@ docs/TRD.md                     Technical requirements doc
 
 - TRD — `docs/TRD.md`
 - Code — this repo
-- Tests + coverage — `yarn test:coverage` (HTML report in `coverage/`)
+- Tests — `yarn test` (24 unit/integration) + `yarn test:storybook` (31 interaction)
+- Coverage — `yarn test:coverage` (HTML report in `coverage/`)
 - Storybook — `yarn storybook` (or `yarn build-storybook` → `storybook-static/`)

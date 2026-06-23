@@ -171,6 +171,19 @@ plain language instead of being silently overridden.
 
 ---
 
+### 3.7 The anniversary-bonus auto-timer
+
+`instrumentation.ts` (Next.js's process-bootstrap hook) starts a `setInterval`
+that fires every `HCM_ANNIVERSARY_INTERVAL_MS` (default 90 s) and applies a
+random +1..+3 day bonus to a random balance row. This is the "the HCM mutated
+under you" scenario from the brief, observable without curl. Disable via
+`HCM_ANNIVERSARY_ENABLED=false` in CI/test runs.
+
+Because the store is in-process and shared across all route handlers, the next
+poll from `useEmployeeBalances` / `useAllBalances` picks the bumped version up
+and the `BalanceCard` flashes "Refreshing from HCM…" then settles on the new
+number — exactly the reconciliation the brief asks the UI to handle.
+
 ## 4. Mock HCM behaviour
 
 Implemented as Next.js route handlers under `/api/v1/hcm/*`.
