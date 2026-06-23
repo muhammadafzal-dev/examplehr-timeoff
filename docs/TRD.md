@@ -9,6 +9,89 @@
 
 ---
 
+## 0. Traceability matrix — brief → implementation
+
+Every requirement from the take-home brief, mapped to where it's addressed.
+
+### Product context
+
+| Brief | Where |
+|---|---|
+| ExampleHR is UI layer; HCM is source of truth | §1, all API code in `src/lib/api-client.ts` |
+| Balances must feel instant **and** trustworthy | §3.1 optimistic + honest reconciliation; `HcmStatusBanner` |
+| Never tell employee "approved" then "actually denied" | §3.1 rollback rules; §3.4 silently-wrong handling |
+| Manager balance valid at moment of approval | §3.3 + `useBalanceCell` with `refetchOnMount: 'always'`; `ApprovalCard` re-reads version on click |
+
+### "Interesting challenges to handle" (verbatim from brief)
+
+| Brief item | Where addressed |
+|---|---|
+| Mid-session refresh from anniversary bonus / year start | §3.3, §3.7 auto-timer in `instrumentation.ts`, `BalanceCard.stories › RefreshedMidSession` |
+| Real-time API for single per-cell balance | `GET /api/v1/hcm/balances/cell`, `useBalanceCell` hook, §4 |
+| Batch corpus endpoint (hydration + reconciliation, expensive) | `GET /api/v1/hcm/balances`, `useAllBalances` with 60 s polling, §4 |
+| HCM "usually returns clear error but not always" — be defensive | §3.4 silently-wrong handling; `HcmApiError` + `HcmSilentFailureError`; §6 |
+| Per-employee per-location rows | Branded IDs in `src/domain/types.ts`; seed has emp-001 with SF + NY rows |
+
+### "What to build"
+
+| Brief item | Where |
+|---|---|
+| Employee view (per-location balances, submit) | `src/app/employee/page.tsx`, `EmployeeBalancesPanel`, `EmployeeRequestsPanel` |
+| Manager view (approve/deny with balance context) | `src/app/manager/page.tsx`, `ManagerQueue`, `ApprovalCard` |
+| Data layer: optimistic, reconciles, degrades | TanStack Query hooks in `src/features/{balances,requests}/use-*.ts`; §3.1–3.4 |
+| Mock HCM with real logic | `src/app/api/v1/hcm/*` route handlers + `src/server/hcm-store.ts` state machine |
+| Mock: real-time read/write | `/balances/cell` GET, `/requests` POST mutates via version-checked write |
+| Mock: batch corpus | `/balances` GET |
+| Mock: anniversary bonus on timer or trigger | Timer in `instrumentation.ts`; trigger `POST /anniversary-bonus`; UI button in `DebugPanel` |
+| Mock: occasional silent failures | `silentFailureRate` in `route-helpers.ts` → 204 No Content → `HcmSilentFailureError` |
+| Mock: occasional conflict responses | `VERSION_CONFLICT` (409) when client `expectedVersion` ≠ server version |
+| Storybook stories for every meaningful UI state | §5 + state matrix table below |
+
+### State matrix — every brief-listed state → story file
+
+| State (verbatim from brief) | Story |
+|---|---|
+| loading | `EmployeeBalancesPanel.stories › Loading` |
+| empty | `RequestList.stories › Empty`, `ManagerQueue.stories › EmptyQueue` |
+| stale | `BalanceCard.stories › Stale`, `ApprovalCard.stories › StaleBalance` |
+| optimistic-pending | `BalanceCard.stories › OptimisticPending` |
+| optimistic-rolled-back | `EmployeeBalancesPanel.stories › HcmRejectsInsufficient`, `HcmSilentFailureRollsBack`, `ManagerQueue.stories › ApproveSilentFailureRollsBack` |
+| HCM-rejected | `EmployeeBalancesPanel.stories › HcmRejectsInsufficient`, `RequestForm.stories › HcmRejectedShowsError` |
+| HCM-silently-wrong | `EmployeeBalancesPanel.stories › HcmSilentlyWrongShowsReconcileBanner` |
+| balance-refreshed-mid-session | `BalanceCard.stories › RefreshedMidSession`, live via `DebugPanel › Trigger anniversary bonus` |
+| version-conflict (additional state we identified) | `EmployeeBalancesPanel.stories › VersionConflictDuringSubmit`, `ManagerQueue.stories › ApproveHitsVersionConflict`, `ApprovalCard.stories › VersionConflictReconcile` |
+| insufficient at approval | `ApprovalCard.stories › InsufficientBalance` |
+| balance-unknown at approval | `ApprovalCard.stories › BalanceUnknownStillLoading` |
+| deciding | `ApprovalCard.stories › Deciding` |
+| submitting | `RequestForm.stories › Submitting` |
+
+### "Measured against"
+
+| Brief item | Where |
+|---|---|
+| TRD listing challenges + solution + alternatives | This document, §3 (each subsection has "Alternatives considered") |
+| Reasoning on optimistic vs pessimistic | §3.1 |
+| Cache invalidation strategy | §3.2 |
+| Reconciling background refresh with in-flight user action | §3.3 |
+| Component tree maps to concerns | §2 "Component → concern map" |
+| Test suite rigor (since agentic dev) | §5 with "what guards what" + "deliberate non-goals" |
+| TRD deliverable | `docs/TRD.md` (this file) |
+| GitHub repo deliverable | Linked in header |
+| Test cases + proof of coverage | `yarn test:coverage` → `coverage/index.html`; numbers in §5.1 |
+| Storybook deployed OR runnable single command | `yarn storybook` (single command satisfies "or"); §7 |
+
+### Guides
+
+| Brief guide | Where |
+|---|---|
+| Fully agentic dev | Entire codebase produced via Claude Code; tests are the safety net (§5) |
+| Mock HCM as test harness | §4, runnable via `yarn dev`, scriptable via `/reset` + `/anniversary-bonus` |
+| Next.js App Router + Storybook | §2 architecture |
+| State + data-fetching deliberately chosen | §3.5 |
+| Per-employee per-location balances | §3.6 + seed data |
+
+---
+
 ## 1. Product context (restated)
 
 - ExampleHR is the **UI layer**. The HCM (Workday/SAP-like) is the **source of truth**.
@@ -36,7 +119,7 @@ Browser
  │   └─ /api/v1/hcm/* (route handlers = Mock HCM)
  │
  ├─ Providers (src/providers)
- │   ├─ AppProviders (HeroUI + Redux + TanStack Query + HCM client)
+ │   ├─ AppProviders (Redux + TanStack Query + HCM client)
  │   ├─ Redux store (UI state only, redux-persist for role + active IDs)
  │   └─ QueryClient (server cache, optimistic mutations, background refetch)
  │
@@ -232,6 +315,53 @@ The in-memory store enforces:
 - _No contract tests against a real HCM_. The mock IS the contract here. The boundary is
   defined in Zod schemas that the client uses on every response — schema drift = test
   failure.
+
+### 5.1 Coverage numbers and how to reproduce
+
+Run locally:
+
+```bash
+yarn test                  # 24 unit + integration tests
+yarn test:storybook        # 31 Storybook interaction tests
+yarn test:coverage         # writes coverage/ — HTML at coverage/index.html
+yarn test:e2e              # Playwright E2E (boots its own dev server)
+```
+
+Coverage of the **non-UI** layers (V8 coverage from `yarn test:coverage`):
+
+| Layer | Lines |
+|---|---|
+| `src/domain/types.ts` | 93% |
+| `src/server/hcm-store.ts` (the mock HCM state machine) | 84% |
+| `src/lib/api-client.ts` (Zod-validated wire client) | 84% |
+| `src/features/requests/use-requests.ts` (optimistic mutation hooks) | 63% |
+| `src/features/balances/balance-helpers.ts` | 88% |
+
+UI components show 0% in the Vitest coverage report because they are exercised by the
+**Storybook test layer** (`yarn test:storybook` → 31 interaction tests across 6 story
+files), not by jsdom unit tests. This is the deliberate test-pyramid split documented in
+the table above — keeping logic tests fast and pure, while behavioural tests run in a
+real browser via Vitest's Playwright provider.
+
+### 5.2 Why test rigor matters here (agentic dev)
+
+The brief asks for fully agentic development, "the value of your work lies in the rigor
+of your tests". Concretely we leaned on:
+
+1. **A real state machine in the mock HCM** (`hcm-store.ts`) with its own test file
+   (`hcm-store.test.ts`). If the mock lies, every UI test built on it lies too. So we
+   test the mock first.
+2. **Zod at every boundary** (`api-client.test.ts`) — schema drift triggers a typed
+   failure, not a silent type-cast.
+3. **Hook tests with MSW** (`use-requests.test.tsx`) — exercise the optimistic +
+   rollback + reconcile contract that is the actual feature.
+4. **Storybook stories cover every UI state the brief calls out**, then `play()`
+   functions assert the user-visible behaviour. Reviewer can click through the matrix
+   and verify visually; CI verifies programmatically.
+5. **`@storybook/addon-a11y`** runs axe-core on every story so accessibility regressions
+   surface in CI alongside behaviour regressions.
+6. **Playwright E2E** binds the whole stack — pages, providers, route handlers, store —
+   in one happy-path spec to catch plumbing breaks between layers.
 
 ---
 
