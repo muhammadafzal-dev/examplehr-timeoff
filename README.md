@@ -1,36 +1,98 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ExampleHR — Time Off
 
-## Getting Started
+Next.js + TanStack Query + Redux + HeroUI + Storybook + MSW, built for the take-home
+brief. Read [`docs/TRD.md`](docs/TRD.md) for the design reasoning.
 
-First, run the development server:
+## Quick start
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+yarn install
+yarn dev            # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open `/employee` to submit requests, `/manager` to approve them. The role selector in
+the top nav switches the active persona.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Scripts
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Command | Purpose |
+|---|---|
+| `yarn dev` | Run Next.js dev server (route handlers serve the mock HCM) |
+| `yarn build` | Production build |
+| `yarn typecheck` | `tsc --noEmit` |
+| `yarn lint` | ESLint |
+| `yarn test` | Vitest unit + integration (jsdom + MSW) |
+| `yarn test:coverage` | Vitest + v8 coverage |
+| `yarn test:storybook` | Storybook interaction tests in Vitest browser mode |
+| `yarn test:e2e` | Playwright E2E (boots dev server, hits mock HCM) |
+| `yarn storybook` | Storybook on http://localhost:6006 |
+| `yarn build-storybook` | Static Storybook build for Chromatic / Vercel |
 
-## Learn More
+## Mock HCM
 
-To learn more about Next.js, take a look at the following resources:
+Implemented as Next.js route handlers under `src/app/api/v1/hcm/*`. The store
+(`src/server/hcm-store.ts`) enforces per-cell versions, pending accounting, and the
+chaos behaviours (silent failures, silently-wrong responses, conflict responses,
+configurable latency). Reset and tune via `POST /api/v1/hcm/reset`:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+curl -X POST http://localhost:3000/api/v1/hcm/reset \
+  -H 'content-type: application/json' \
+  -d '{"reset":true,"behavior":{"latencyMs":250,"silentlyWrongRate":0.1}}'
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Trigger an anniversary bonus mid-session:
 
-## Deploy on Vercel
+```bash
+curl -X POST http://localhost:3000/api/v1/hcm/anniversary-bonus \
+  -H 'content-type: application/json' \
+  -d '{"employeeId":"emp-001","locationId":"loc-sf","bonusDays":5}'
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Stories — the state matrix
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+The brief asks for stories on _every meaningful UI state_. They live next to their
+components and double as interaction tests:
+
+- `BalanceCard.stories.tsx` — fresh, stale, optimistic-pending, refreshed-mid-session,
+  exhausted, pending-exceeds-available.
+- `RequestForm.stories.tsx` — empty, fills-and-computes-days, exceeds-available,
+  submitting, HCM-rejected.
+- `RequestList.stories.tsx` — mixed statuses, empty.
+- `ApprovalCard.stories.tsx` — fresh, stale, insufficient, balance-unknown,
+  version-conflict-reconcile, deciding.
+- `EmployeeBalancesPanel.stories.tsx` — loading, happy-path, optimistic-then-succeed,
+  HCM-rejected-insufficient, HCM-silent-failure-rolls-back, HCM-silently-wrong-banner,
+  version-conflict-during-submit.
+- `ManagerQueue.stories.tsx` — empty, with-pending, approve-success,
+  approve-hits-version-conflict, approve-silent-failure-rolls-back.
+
+## Layout
+
+```
+src/
+  app/                          Next.js App Router pages + route handlers
+    api/v1/hcm/                 Mock HCM endpoints
+    employee/                   Employee view
+    manager/                    Manager view
+  components/                   Presentational atoms
+  domain/                       Branded IDs, Zod schemas
+  features/
+    balances/                   useBalances, EmployeeBalancesPanel, helpers
+    requests/                   useRequests (mutations), EmployeeRequestsPanel
+    manager/                    ApprovalCard, ManagerQueue
+  lib/                          api-client, query-keys, HcmClientContext
+  providers/                    AppProviders, Redux, QueryClient
+  server/                       In-memory HCM store + chaos route helpers
+  test/                         MSW handlers, scenarios, vitest setup
+e2e/                            Playwright specs
+docs/TRD.md                     Technical requirements doc
+.storybook/                     Storybook config
+```
+
+## Deliverables
+
+- TRD — `docs/TRD.md`
+- Code — this repo
+- Tests + coverage — `yarn test:coverage` (HTML report in `coverage/`)
+- Storybook — `yarn storybook` (or `yarn build-storybook` → `storybook-static/`)
