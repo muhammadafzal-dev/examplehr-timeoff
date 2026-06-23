@@ -1,17 +1,39 @@
 'use client'
 
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
+import { useEffect } from 'react'
 import { useAppDispatch, useAppSelector } from '@/providers/redux/hooks'
-import { setRole } from '@/providers/redux/ui-slice'
+import { setRole, type Role } from '@/providers/redux/ui-slice'
 
 const linkBase =
   'px-3 py-2 rounded-md text-sm font-medium transition-colors'
 
+function pathForRole(role: Role): string {
+  return role === 'manager' ? '/manager' : '/employee'
+}
+
 export function TopNav() {
   const pathname = usePathname()
+  const router = useRouter()
   const role = useAppSelector((s) => s.ui.role)
   const dispatch = useAppDispatch()
+
+  useEffect(() => {
+    if (pathname === '/employee' && role !== 'employee') {
+      dispatch(setRole('employee'))
+    } else if (pathname === '/manager' && role !== 'manager') {
+      dispatch(setRole('manager'))
+    }
+  }, [pathname, role, dispatch])
+
+  const handleRoleChange = (next: Role) => {
+    dispatch(setRole(next))
+    const target = pathForRole(next)
+    if (pathname !== target) {
+      router.push(target)
+    }
+  }
 
   return (
     <nav className="border-b border-slate-200 bg-white">
@@ -43,7 +65,7 @@ export function TopNav() {
           <select
             value={role}
             onChange={(e) => {
-              dispatch(setRole(e.target.value as 'employee' | 'manager'))
+              handleRoleChange(e.target.value as Role)
             }}
             className="rounded border border-slate-300 bg-white px-2 py-1 text-sm"
             data-testid="role-select"
