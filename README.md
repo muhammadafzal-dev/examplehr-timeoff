@@ -6,15 +6,52 @@ Next.js (App Router) + TanStack Query + Redux Toolkit + Tailwind + Storybook + M
 Read [`docs/TRD.md`](docs/TRD.md) for the design reasoning, alternatives considered,
 and test strategy.
 
-## Quick start
+## Prerequisites
+
+- **Node.js ≥ 20** (tested on 22). `node --version`
+- **Yarn 1.x (classic)**. `yarn --version` → if missing, `npm install --global yarn`
+- macOS / Linux / Windows (WSL). No Docker required.
+
+## Setup
 
 ```bash
+git clone https://github.com/muhammadafzal-dev/examplehr-timeoff.git
+cd examplehr-timeoff
 yarn install
-yarn dev            # http://localhost:3000
 ```
 
-Open `/employee` to submit requests, `/manager` to approve them. The role selector in
-the top nav switches the active persona.
+## Run the app
+
+```bash
+yarn dev
+```
+
+Open <http://localhost:3000> — you'll land on the home page.
+
+- **<http://localhost:3000/employee>** — see per-location balances, submit time-off requests.
+- **<http://localhost:3000/manager>** — approve / deny pending requests.
+- **Yellow strip** at the top (`DebugPanel`) — trigger anniversary bonus, apply chaos
+  presets. See [Demo controls](#demo-controls).
+- The role selector in the top nav switches the active persona and navigates.
+
+No backend setup, no database, no API keys. The mock HCM lives in Next.js route
+handlers under `/api/v1/hcm/*` (in-memory store, seeded on boot).
+
+## Run the tests
+
+```bash
+yarn test              # 24 unit / integration tests (Vitest + MSW)
+yarn test:storybook    # 31 Storybook interaction tests
+yarn test:coverage     # coverage report → coverage/index.html
+yarn test:e2e          # Playwright E2E (boots dev server itself)
+```
+
+## Run Storybook
+
+```bash
+yarn storybook         # http://localhost:6006 — every UI state
+yarn build-storybook   # static build → storybook-static/
+```
 
 ## Scripts
 
