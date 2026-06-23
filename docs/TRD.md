@@ -3,6 +3,9 @@
 > Companion to the take-home brief. Defines _what_ the frontend must do, _how_ it does it,
 > _why_ that choice over the alternatives, and _how_ the test suite proves none of it can
 > regress silently.
+>
+> **Repo:** https://github.com/muhammadafzal-dev/examplehr-timeoff
+> **Run:** `yarn install && yarn dev` (app) · `yarn storybook` (state matrix) · `yarn test` (24 unit) · `yarn test:storybook` (31 interaction)
 
 ---
 

@@ -1,7 +1,10 @@
 # ExampleHR — Time Off
 
-Next.js + TanStack Query + Redux + HeroUI + Storybook + MSW, built for the take-home
-brief. Read [`docs/TRD.md`](docs/TRD.md) for the design reasoning.
+Take-home submission. **Repo:** https://github.com/muhammadafzal-dev/examplehr-timeoff
+
+Next.js (App Router) + TanStack Query + Redux Toolkit + Tailwind + Storybook + MSW.
+Read [`docs/TRD.md`](docs/TRD.md) for the design reasoning, alternatives considered,
+and test strategy.
 
 ## Quick start
 
